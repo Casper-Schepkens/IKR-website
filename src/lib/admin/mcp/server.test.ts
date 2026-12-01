@@ -543,6 +543,33 @@ describe('weekly ↔ productie', () => {
   })
 })
 
+describe('weekly verzetten via MCP', () => {
+  it('weekly_verzetten: schrijf-tool, standaard de huidige weekly, zelfde id; weigert een gestarte weekly', async () => {
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'weekly_verzetten')
+    expect(tool?.annotations?.readOnlyHint).toBe(false)
+    expect((await call('weekly_verzetten', { datum: '2026-11-25', uur: '14:00', modus: 'online' })).text).toMatch(/geen weekly ingepland/)
+
+    expect((await call('weekly_inplannen', { datum: '2026-11-24', uur: '10:00', einduur: '11:00', modus: 'live' })).isError).toBe(false)
+    const [w] = await session.weekly.listWeeklies()
+    let r = await call('weekly_verzetten', { datum: '2026-11-25', uur: '14:00', modus: 'online' })
+    expect(r.isError).toBe(false)
+    expect(r.json).toMatchObject({ id: w.id, verzet_naar: '2026-11-25 14:00–15:00', modus: 'online' })
+    expect(await session.weekly.listWeeklies()).toHaveLength(1)
+    expect(await session.weekly.getWeekly(w.id)).toMatchObject({ starts_at: '2026-11-25T13:00:00.000Z', mode: 'online', status: 'planned' })
+    expect(logs.at(-1)).toMatchObject({ tool: 'weekly_verzetten', ok: true })
+
+    // Ongeldig einduur: niets verandert.
+    r = await call('weekly_verzetten', { weekly_id: w.id, datum: '2026-11-26', uur: '10:00', einduur: '09:00', modus: 'live' })
+    expect(r.isError).toBe(true)
+    expect((await session.weekly.getWeekly(w.id))?.starts_at).toBe('2026-11-25T13:00:00.000Z')
+
+    await session.weekly.updateWeekly(w.id, { status: 'started' })
+    r = await call('weekly_verzetten', { weekly_id: w.id, datum: '2026-11-26', uur: '10:00', modus: 'online' })
+    expect(r.isError).toBe(true)
+    expect(r.text).toMatch(/al bezig/)
+  })
+})
+
 describe('whatsapp via MCP (read-only)', () => {
   it('whatsapp_gesprekken geeft de laatste berichten van gekoppelde, actieve chats; geen enkele tool verstuurt', async () => {
     const names = (await client.listTools()).tools.map((t) => t.name)

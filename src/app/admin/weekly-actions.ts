@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/admin/session'
 import { isoDay } from '@/lib/admin/format'
 import { makeFilePublic, removeFilePermission, assertDashboardUpload, shareWithDomain, startDriveUpload } from '@/lib/admin/google'
-import { concludeAndSchedule, scheduleWeekly, syncWeeklyCalendar } from '@/lib/admin/weekly/schedule'
+import { concludeAndSchedule, rescheduleWeekly, scheduleWeekly, syncWeeklyCalendar } from '@/lib/admin/weekly/schedule'
 import { CONTACT_EMAIL, OWNERS, type Owner } from '@/lib/admin/weekly/types'
 import { currentWeekly } from '@/lib/admin/weekly/board'
 import type { ActionResult } from './actions'
@@ -53,7 +53,16 @@ export async function retryWeeklyCalendarAction(id: string) {
     if (w.status === 'concluded') throw new Error('Deze weekly is al afgesloten.')
     await syncWeeklyCalendar(session.weekly, w)
     const after = await session.weekly.getWeekly(id)
-    if (after?.calendar_error && !after.calendar_event_id) throw new Error(after.calendar_error)
+    if (after?.calendar_error) throw new Error(after.calendar_error)
+  })
+}
+
+/** Een geplande weekly verzetten (datum, uur en/of live/online); het agenda-item verhuist mee. */
+export async function rescheduleWeeklyAction(id: string, form: FormData) {
+  return attempt(async () => {
+    const session = await requireAdmin()
+    const w = await rescheduleWeekly(session.weekly, session.user.email, id, { date: str(form, 'date'), time: str(form, 'time'), endTime: str(form, 'end_time'), mode: str(form, 'mode') })
+    if (w.calendar_error) throw new Error(`Weekly verzet, maar de agenda is niet aangepast: ${w.calendar_error}`)
   })
 }
 
