@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/admin/session'
-import { currentWeekly, weeklyTimeRange } from '@/lib/admin/weekly/board'
+import { currentWeekly, weeklyEnd, weeklyTimeRange } from '@/lib/admin/weekly/board'
 import { ownerOf } from '@/lib/admin/weekly/types'
-import { fmtDate } from '@/lib/admin/format'
+import { fmtDate, fmtTime, isoDay } from '@/lib/admin/format'
 import { buttonClass, Card, muted, PageHeader, Pill, Title } from '@/components/admin/ui'
 import { TodoBoard } from '@/components/admin/weekly/TodoBoard'
 import { NewTodoForm } from '@/components/admin/weekly/NewTodoForm'
@@ -10,7 +10,7 @@ import { RetryCalendarButton } from '@/components/admin/weekly/RetryCalendarButt
 import { Prikbord } from '@/components/admin/weekly/Prikbord'
 import { SopProposals } from '@/components/admin/sops/SopProposals'
 import { PlanWeeklyForm } from '@/components/admin/weekly/PlanWeeklyForm'
-import { planWeeklyAction, startWeeklyAction } from '../../weekly-actions'
+import { planWeeklyAction, rescheduleWeeklyAction, startWeeklyAction } from '../../weekly-actions'
 import { ProductionOnWeekly } from '@/components/admin/weekly/ProductionOnWeekly'
 import { today as todayBrussels, weeklyProduction } from '@/lib/admin/production/service'
 import { cn } from '@/utilities/ui'
@@ -76,7 +76,7 @@ export default async function WeeklyPage() {
                 </a>
               )}
             </div>
-            {next.calendar_error && !next.calendar_event_id && (
+            {next.calendar_error && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm text-adm-warn">Agenda: {next.calendar_error}</span>
                 <RetryCalendarButton weeklyId={next.id} online={next.mode === 'online'} />
@@ -88,6 +88,20 @@ export default async function WeeklyPage() {
               Meeting starten
             </button>
           </form>
+          <details className="w-full">
+            <summary className={cn(buttonClass('light', true), 'w-fit cursor-pointer list-none')}>Verzetten</summary>
+            <div className="mt-3 flex flex-col gap-2">
+              <p className={cn('m-0 text-sm', muted)}>
+                Andere dag, uur of live/online. To-do&apos;s, notities en prikbord blijven bij deze weekly; iedereen krijgt een update van het agenda-item.
+              </p>
+              <PlanWeeklyForm
+                key={`${next.starts_at}|${next.mode}`}
+                action={rescheduleWeeklyAction.bind(null, next.id)}
+                submitLabel="Verzetten"
+                defaults={{ date: isoDay(new Date(next.starts_at)), time: fmtTime(next.starts_at), endTime: fmtTime(weeklyEnd(next)), mode: next.mode }}
+              />
+            </div>
+          </details>
         </Card>
       ) : (
         <Card className="flex flex-col gap-3">

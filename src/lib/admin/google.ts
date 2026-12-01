@@ -275,6 +275,53 @@ export async function createEvent(opts: {
   return { eventId: json.id, meetUrl: json.hangoutLink ?? null }
 }
 
+/** Het agenda-item bestaat niet meer (verwijderd of geannuleerd): opnieuw aanmaken in plaats van aanpassen. */
+export class EventGoneError extends Error {}
+
+/**
+ * Past een bestaand agenda-item aan (PATCH, met updates naar alle genodigden). `meet`: true = Meet erbij
+ * (een bestaande blijft behouden), false = Meet weg, undefined = niet aanraken.
+ */
+export async function updateEvent(opts: {
+  calendarOwner: string
+  eventId: string
+  summary?: string
+  startsAt: string
+  minutes: number
+  meet?: boolean
+}): Promise<{ eventId: string; meetUrl: string | null }> {
+  const at = await accessToken(opts.calendarOwner)
+  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(opts.eventId)}`
+  let conferenceData: unknown
+  if (opts.meet === false) conferenceData = null
+  else if (opts.meet) {
+    // Enkel een nieuwe Meet vragen als er nog geen is (anders krijgt iedereen een andere link).
+    const cur = await fetch(url, { headers: { Authorization: `Bearer ${at}` }, cache: 'no-store', signal: timeout() })
+    if (cur.status === 404 || cur.status === 410) throw new EventGoneError('Het agenda-item bestaat niet meer.')
+    const ev = (await cur.json()) as { hangoutLink?: string; status?: string; error?: { message?: string } }
+    if (!cur.ok) throw new Error(`Agenda-item lezen mislukt: ${ev.error?.message ?? cur.status}`)
+    if (ev.status === 'cancelled') throw new EventGoneError('Het agenda-item is geannuleerd.')
+    if (!ev.hangoutLink) conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
+  }
+  const end = new Date(new Date(opts.startsAt).getTime() + opts.minutes * 60_000).toISOString()
+  const res = await fetch(`${url}?conferenceDataVersion=1&sendUpdates=all`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...(opts.summary ? { summary: opts.summary } : {}),
+      start: { dateTime: opts.startsAt, timeZone: 'Europe/Brussels' },
+      end: { dateTime: end, timeZone: 'Europe/Brussels' },
+      ...(conferenceData !== undefined ? { conferenceData } : {}),
+    }),
+    cache: 'no-store', signal: timeout(WRITE_TIMEOUT_MS),
+  })
+  if (res.status === 404 || res.status === 410) throw new EventGoneError('Het agenda-item bestaat niet meer.')
+  const json = (await res.json()) as { id?: string; hangoutLink?: string; status?: string; error?: { message?: string } }
+  if (!res.ok || !json.id) throw new Error(`Agenda-item aanpassen mislukt: ${json.error?.message ?? res.status}`)
+  if (json.status === 'cancelled') throw new EventGoneError('Het agenda-item is geannuleerd.')
+  return { eventId: json.id, meetUrl: opts.meet === false ? null : (json.hangoutLink ?? null) }
+}
+
 /** Verwijdert een agenda-item; `notify` = deelnemers een annulering sturen. */
 export async function deleteEvent(calendarOwner: string, eventId: string, notify: boolean) {
   const at = await accessToken(calendarOwner)

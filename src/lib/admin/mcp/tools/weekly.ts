@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { inferKind, PIN_KINDS, safeUrl, sortPins, type Pin } from '../../weekly/pins'
 import { fmtDate, isoDay } from '../../format'
 import { boardTodos, currentWeekly, weeklyTimeRange } from '../../weekly/board'
-import { concludeAndSchedule, scheduleWeekly } from '../../weekly/schedule'
+import { concludeAndSchedule, rescheduleWeekly, scheduleWeekly } from '../../weekly/schedule'
 import { TEAM } from '../../weekly/types'
 import { weeklyProduction } from '../../production/service'
 import type { TeamMember, WeeklyProductionItem } from '../../production/core'
@@ -157,6 +157,18 @@ export function registerWeeklyTools(ctx: ToolCtx) {
     const w = await scheduleWeekly(weekly, BY, { date: datum, time: uur, endTime: einduur ?? null, mode: modus })
     await weekly.assignPending(w.id)
     return { id: w.id, ingepland: `${datum} ${uur}`, modus }
+  })
+  tool('weekly_verzetten', 'Een geplande (nog niet gestarte) weekly verzetten: andere datum, uur en/of live/online. Het blijft dezelfde weekly (to-do’s, notities en prikbord blijven erbij); het agenda-item wordt aangepast met een update naar iedereen, en bij online ↔ live komt de Meet erbij of gaat ze weg. Zonder weekly_id: de huidige geplande weekly.', { weekly_id: z.string().optional().describe('standaard de huidige geplande weekly'), datum: dateStr, uur: z.string().regex(/^\d{2}:\d{2}$/), einduur: z.string().regex(/^\d{2}:\d{2}$/).optional().describe('verplicht bij live, genegeerd bij online'), modus: z.enum(['live', 'online']) }, false, async ({ weekly_id, datum, uur, einduur, modus }) => {
+    const id = weekly_id ? uuid(weekly_id, 'weekly_id') : currentWeekly(await weekly.listWeeklies())?.id
+    if (!id) throw new Error('Er staat geen weekly ingepland om te verzetten.')
+    const w = await rescheduleWeekly(weekly, BY, id, { date: datum, time: uur, endTime: einduur ?? null, mode: modus })
+    return {
+      id: w.id,
+      verzet_naar: `${datum} ${weeklyTimeRange(w)}`,
+      modus,
+      meet: w.meet_url,
+      ...(w.calendar_error ? { agenda_fout: `Weekly verzet, maar de agenda is niet aangepast: ${w.calendar_error}. Casper kan het opnieuw proberen in het dashboard.` } : {}),
+    }
   })
   tool('weekly_afsluiten', 'Een weekly afsluiten en meteen de volgende inplannen (live: met einduur; online: altijd 1 uur). Open productiestappen blijven gewoon in Productie staan: er worden geen to-do’s van gemaakt.', { weekly_id: z.string(), datum: dateStr, uur: z.string().regex(/^\d{2}:\d{2}$/), einduur: z.string().regex(/^\d{2}:\d{2}$/).optional().describe('verplicht bij live, genegeerd bij online'), modus: z.enum(['live', 'online']) }, false, async ({ weekly_id, datum, uur, einduur, modus }) => {
     await concludeAndSchedule(weekly, BY, uuid(weekly_id, 'weekly_id'), { date: datum, time: uur, endTime: einduur ?? null, mode: modus })
