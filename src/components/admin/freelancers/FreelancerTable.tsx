@@ -126,7 +126,20 @@ function FreelancerRow({ freelancer: f, clients }: { freelancer: Freelancer; cli
             </button>
           }
         />
-        <InlineCell id={f.id} field="email" label="E-mail" value={f.email} type="email" display={(v) => <a href={`mailto:${v}`} className="break-all underline">{v}</a>} />
+        <InlineCell
+          id={f.id}
+          field="email"
+          label="E-mail"
+          value={f.email}
+          type="email"
+          className="min-w-[200px]"
+          // Nooit per letter afbreken: een lang adres wordt afgekapt, het volledige adres staat in de tooltip.
+          display={(v) => (
+            <a href={`mailto:${v}`} title={v} className="inline-block max-w-[260px] truncate align-bottom underline">
+              {v}
+            </a>
+          )}
+        />
         <InlineCell id={f.id} field="phone" label="Telefoon" value={f.phone} type="tel" className="whitespace-nowrap" display={(v) => <a href={`tel:${v.replace(/[^\d+]/g, '')}`} className="underline">{v}</a>} />
         <ScoreCell id={f.id} name={f.name} score={f.score} />
         <InlineCell
@@ -135,7 +148,7 @@ function FreelancerRow({ freelancer: f, clients }: { freelancer: Freelancer; cli
           label="Klanten / opdrachten"
           value={f.assignments}
           multiline
-          className="min-w-[180px]"
+          className="min-w-[180px] sm:w-[260px]"
           above={
             linked.length > 0 && (
               <span className="mb-1 flex flex-wrap gap-1">
@@ -166,7 +179,7 @@ function FreelancerRow({ freelancer: f, clients }: { freelancer: Freelancer; cli
             )
           }}
         />
-        <InlineCell id={f.id} field="notes" label="Bron en opmerking" value={f.notes} multiline className="min-w-[180px] pr-6" />
+        <InlineCell id={f.id} field="notes" label="Bron en opmerking" value={f.notes} multiline className="min-w-[200px] pr-6 sm:w-[320px]" />
       </tr>
       {open && (
         <tr id={ficheId} className="bg-adm-soft/50">
