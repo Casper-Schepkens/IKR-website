@@ -12,7 +12,7 @@ export const DATA_ONLY_TYPES: readonly string[] = ['inbox_reply', 'na_verzending
  * Taken die tools nodig hebben (Drive, TikTok opzoeken): altijd bij Grokbot, ook als de engine 'api' is
  * (de Claude API heeft hier geen tools en kan geen doc aanmaken).
  */
-export const GROK_ONLY_TYPES: readonly string[] = ['ideeendoc']
+export const GROK_ONLY_TYPES: readonly string[] = ['ideeendoc', 'briefing']
 
 export const dataViaApi = () => process.env.IKR_AI_DATA_ENGINE === 'api' && Boolean(process.env.ANTHROPIC_API_KEY)
 

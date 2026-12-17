@@ -15,6 +15,7 @@ import { contract_afleidenTask } from './tasks/contract-afleiden'
 import { weekly_sopsTask } from './tasks/weekly-sops'
 import { style_profileTask } from './tasks/style-profile'
 import { ideeendocTask } from './tasks/ideeendoc'
+import { briefingTask } from './tasks/briefing'
 import type { Handler } from './tasks/schemas'
 
 export const HANDLERS = {
@@ -28,6 +29,7 @@ export const HANDLERS = {
   weekly_sops: weekly_sopsTask,
   style_profile: style_profileTask,
   ideeendoc: ideeendocTask,
+  briefing: briefingTask,
 } satisfies Record<string, Handler>
 
 export type JobType = keyof typeof HANDLERS

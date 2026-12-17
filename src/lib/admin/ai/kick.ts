@@ -4,8 +4,11 @@ import { createServiceSupabase } from '../supabase/server'
 import { aiEngine, getJob, runJob } from './jobs'
 import { notifyGrok } from './notify'
 
-/** Taken waar iemand op zit te wachten (chat, werkplek): die krijgen meteen een melding als Grok onbereikbaar is. */
-const NEEDS_TOOLS = new Set(['chat', 'werkplek'])
+/**
+ * Taken waar iemand op zit te wachten (chat, werkplek, de knop "Maak briefing"): die krijgen meteen een
+ * melding als Grok onbereikbaar is (bij briefing: de knop toont de fout en "Opnieuw maken").
+ */
+const NEEDS_TOOLS = new Set(['chat', 'werkplek', 'briefing'])
 
 export const GROK_UNREACHABLE = 'Grok Bot is nu niet bereikbaar (de automation reageerde niet). Probeer het straks opnieuw of zeg het aan Casper.'
 
@@ -20,7 +23,7 @@ export async function kickJobs(ids: string[]) {
   try {
     const engine = aiEngine()
     // Taken zonder tools (tekst van buitenaf) via de API; de rest naar Grokbot of de worker.
-    // Ook met engine 'api' gaan taken die tools nodig hebben (ideeendoc) naar Grokbot.
+    // Ook met engine 'api' gaan taken die tools nodig hebben (ideeendoc, briefing) naar Grokbot.
     const jobs = await Promise.all(ids.map((id) => getJob(id)))
     const viaApi = jobs.filter((j) => j && aiEngine(j.type) === 'api').map((j) => j!.id)
     await runLimited(viaApi)

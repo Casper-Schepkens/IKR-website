@@ -172,4 +172,34 @@ export type IdeeendocInput = {
   eerdere_docs: { draaidag: number; titel: string; url: string; samenvatting: string | null }[]
 }
 
+export const BRIEFING = z.object({
+  doc_id: z.string().regex(/^[\w-]{10,}$/, 'Het id van het Google Doc (het stuk na /document/d/ in de link)').describe('Id van het Google Doc met de briefing'),
+  link: z
+    .string()
+    .regex(/^https:\/\/(docs|drive)\.google\.com\//, 'Een link naar het Google Doc (https://docs.google.com/…)')
+    .describe('Link naar het Google Doc (doc_url van drive_doc_aanmaken)'),
+  opmerking: z
+    .string()
+    .max(1500)
+    .nullish()
+    .describe('Optioneel, kort voor Cédric: wat ontbrak (plaatshouders), wat na te kijken is. Komt als notitie bij de stap.'),
+})
+export type BriefingInput = {
+  klant: { id: string; naam: string }
+  draaidag: { nr: number; datum: string | null; uur: string | null }
+  /** Titel van het doc, met poging > 1 een versie erachter (drive_doc_aanmaken geeft anders het oude doc terug). */
+  titel: string
+  poging: number
+  /** file_id: het Drive-id uit de link (voor drive_bestand_lezen), als het eruit te halen is. */
+  ideeendoc: { link: string | null; file_id: string | null; notitie: string | null }
+  fiche: { doel: string | null; niche: string | null; doelgroep: string | null; beschikbaar: string | null }
+  /** Freelancer(s) van de klant: het veld op de klant en de gekoppelde freelancers. */
+  freelancers: string[]
+  productie_notitie: string | null
+  notities: { stap: string; titel: string; notitie: string | null; link: string | null }[]
+  drive_map: { id: string; link: string } | null
+  template: { id: string; link: string }
+  stap: { sleutel: string; draaidag: number; huidige_link: string | null }
+}
+
 export type Msg = { from: string; date: string; text: string; fromCasper: boolean }
