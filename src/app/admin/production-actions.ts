@@ -25,6 +25,7 @@ import {
 } from '@/lib/admin/production/service'
 import type { ActionResult } from './actions'
 import { formRaw as str } from '@/lib/admin/forms'
+import { queueBriefing } from '@/lib/admin/ai/briefing'
 
 /** Productie (hele team). Alles wat hier kan, kan Grokbot ook via de productie_*-, workflow_*- en intern_*-tools. */
 async function attempt(fn: () => Promise<unknown>): Promise<ActionResult> {
@@ -38,11 +39,12 @@ async function attempt(fn: () => Promise<unknown>): Promise<ActionResult> {
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Er ging iets mis.' }
   }
-}async function ctx(clientId: string) {
+}
+async function ctx(clientId: string) {
   const session = await requireAdmin()
   const c = (await session.clients.list()).find((x) => x.id === clientId)
   if (!c) throw new Error('Klant niet gevonden.')
-  return { session, client: { id: c.id, name: c.name }, by: session.user.email }
+  return { session, client: { id: c.id, name: c.name }, full: c, by: session.user.email }
 }
 const num = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : null)
 
@@ -75,6 +77,19 @@ export async function updateStepMetaAction(clientId: string, step: string, cycle
 }
 
 /** "We zitten nu hier" (waarde: "stap" of "stap|draaidagnr"). */
+/**
+ * Knop "Maak briefing" (elk teamlid): een AI-taak `briefing` voor Grok Bot. Grok maakt het doc; het
+ * dashboard zet daarna de link bij de stap. Al een open taak voor deze draaidag: geen tweede.
+ */
+export async function makeBriefingAction(clientId: string, cycleNo: number) {
+  return attempt(async () => {
+    const { session, full, by } = await ctx(clientId)
+    if (session.mode !== 'supabase') throw new Error('Briefings maken kan enkel met de echte database (niet in de demo).')
+    const freelancers = (await session.freelancers.list()).filter((f) => f.client_ids.includes(clientId)).map((f) => f.name)
+    await queueBriefing(session.production, full, cycleNo, { by, freelancers })
+  })
+}
+
 export async function setStartPointAction(clientId: string, form: FormData) {
   return attempt(async () => {
     const { session, client, by } = await ctx(clientId)

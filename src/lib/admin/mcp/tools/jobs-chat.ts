@@ -45,7 +45,7 @@ export function registerJobTools(ctx: ToolCtx) {
   // ─── AI-taken (Grokbot als uitvoerder) ────────────────────
   tool(
     'ai_taken_open',
-    'Open AI-taken van het dashboard (bv. een antwoord klaarzetten op een sales-mail). Per taak: de instructies, de opdracht en de vorm van het resultaat. Voer elke taak uit en geef het resultaat terug met ai_taak_klaarzetten.',
+    'Open AI-taken van het dashboard (bv. een antwoord klaarzetten op een sales-mail, een ideeëndoc of een briefing maken). Per taak: het type, de instructies, de opdracht en de vorm van het resultaat. Voer elke taak uit en geef het resultaat terug met ai_taak_klaarzetten.',
     { aantal: z.number().int().min(1).max(20).optional() },
     true,
     async ({ aantal = 10 }) =>
@@ -64,7 +64,7 @@ export function registerJobTools(ctx: ToolCtx) {
   )
   tool(
     'ai_taak_klaarzetten',
-    'Resultaat van een AI-taak terugzetten (een object in de vorm van resultaat_vorm uit ai_taken_open). Bij een inbox-taak verschijnt het antwoord meteen als voorstel in de inbox; Casper verstuurt zelf.',
+    'Resultaat van een AI-taak terugzetten (een object in de vorm van resultaat_vorm uit ai_taken_open). Het resultaat wordt gecontroleerd tegen resultaat_vorm (bv. briefing: doc_id, link, optioneel opmerking). Bij een inbox-taak verschijnt het antwoord meteen als voorstel in de inbox; Casper verstuurt zelf.',
     { job_id: z.string(), resultaat: z.record(z.string(), z.unknown()) },
     false,
     async ({ job_id, resultaat }) => {

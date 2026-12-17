@@ -86,3 +86,27 @@ gecontroleerde TikTok-referenties; geen verzonnen cijfers). Er wordt niets verst
   met `klant_bijwerken`. Leeg = Grok Bot zoekt het zelf op in de Drive.
 - **MCP:** `drive_doc_aanmaken` (map_id, titel, markdown → doc_url; bestaat er al een doc met die titel in de map, dan wordt dat
   teruggegeven).
+
+## Knop "Maak briefing" (Grok Bot)
+Bij de stap `briefing` ("Briefing in de groep", Cédric, 7 dagen voor de draaidag) van elke draaidag staat de knop
+**Maak briefing**, op het bord per klant en in "Volgende stappen". Zichtbaar voor elk teamlid; uitgeschakeld (met uitleg) zolang
+de draaidag geen datum heeft. Het dashboard schrijft de briefing niet zelf: het zet een AI-taak `briefing` klaar voor Grok Bot.
+
+- **Opdracht:** klant, draaidagnummer, datum en uur, de titel van het doc, de link naar Milans ideeëndoc (de link van stap
+  `ideeen_uitwerken` van die draaidag; ontbreekt die, dan staat dat expliciet in de opdracht en zoekt Grok Bot zelf in de
+  klantmap), de klantfiche (doel, niche, doelgroep, beschikbaar), de freelancer(s) (veld op de klant + gekoppelde freelancers),
+  de productienotitie en de notities en links van de stappen van die draaidag. Locatie en contactpersoon hebben geen eigen veld:
+  Grok Bot haalt ze uit "Beschikbaar", de notities of de klantmap, anders een plaatshouder.
+- **Instructies:** de prompt uit het Google Doc "Prompt knop Maak briefing" (tekst onder de streep), als constante
+  `BRIEFING_PROMPT` in `src/lib/admin/ai/tasks/briefing.ts`, plus de werkwijze met de Drive-tools. Een wijziging aan de prompt
+  gaat via een commit, niet runtime uit de Drive.
+- **Resultaat** (`doc_id`, `link`, optioneel `opmerking`): Grok Bot maakt het doc in `Klanten/{klant}/briefings` op basis van
+  de template "Briefing IKR – template (KORT)". Het dashboard zet `link` in het linkveld van de stap `briefing` van die draaidag,
+  met als notitie "Briefing klaar door Grok Bot (nalezen en zelf doorsturen)" en de opmerking (een vorige Grok-notitie wordt
+  vervangen, notities van het team blijven). De stap wordt **niet** afgevinkt. De wijziging staat in het wijzigingslog.
+- **Status:** "Bezig…" zolang de taak open staat (de pagina vernieuwt zichzelf), daarna "Briefing openen" en "Opnieuw maken".
+  Is Grok Bot niet bereikbaar, dan toont de knop de fout en "Opnieuw maken".
+- **Geen dubbels:** zolang er voor een draaidag een open taak is, maakt een klik geen tweede. Elke poging heeft
+  `ref = briefing:<client_id>:<nr>:<poging>` (unieke index op `ai_jobs (type, ref)`, houdt ook een dubbele klik tegen). Vanaf
+  poging 2 krijgt de titel "(versie n)", omdat `drive_doc_aanmaken` anders het oude doc teruggeeft.
+- **Engine:** `briefing` loopt altijd via Grok Bot (Drive-tools nodig). Er wordt nooit iets verstuurd.

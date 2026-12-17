@@ -152,6 +152,22 @@ export async function jobsByRef(type: JobType, refs: string[]): Promise<AiJob[]>
   return (data ?? []) as AiJob[]
 }
 
+/** Taken van één type waarvan de ref met dit begin start (bv. alle pogingen van een briefing). */
+export async function jobsByRefPrefix(type: JobType, prefix: string): Promise<AiJob[]> {
+  const { data, error } = await db().from('ai_jobs').select('*').eq('type', type).like('ref', `${prefix.replace(/[%_\\]/g, '\\$&')}%`)
+  if (error) throw new Error(error.message)
+  return (data ?? []) as AiJob[]
+}
+
+/** Alle taken van één type (klein aantal, bv. briefings voor de knoppen in Productie). */
+export async function jobsOfType(type: JobType, since?: string): Promise<AiJob[]> {
+  let q = db().from('ai_jobs').select('id, type, ref, status, output, error, created_at').eq('type', type)
+  if (since) q = q.gte('created_at', since)
+  const { data, error } = await q.order('created_at')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as AiJob[]
+}
+
 /** Weggeklikt: niet meer tonen (en niet meer uitvoeren). */
 export async function dismissJob(id: string) {
   const { error } = await db().from('ai_jobs').update({ status: 'dismissed' }).eq('id', id)

@@ -8,6 +8,8 @@ import { NextSteps, type PersonSteps } from '@/components/admin/production/NextS
 import { ProductionBoard, TemplateCard } from '@/components/admin/production/ProductionBoard'
 import { InternalBlock } from '@/components/admin/production/InternalBlock'
 import { ChangeLog } from '@/components/admin/production/ChangeLog'
+import { BriefingProvider } from '@/components/admin/production/BriefingButton'
+import { loadBriefingStatuses } from '@/lib/admin/ai/briefing'
 
 export const metadata = { title: 'Productie' }
 
@@ -17,9 +19,14 @@ export const metadata = { title: 'Productie' }
  * Casper ziet alles voorlopig ook, met "(temp)" bij wat later voor hem verdwijnt.
  */
 export default async function ProductionPage() {
-  const { clients, production, user } = await requireAdmin()
+  const { clients, production, user, mode } = await requireAdmin()
   const day = today()
-  const [clientList, changes] = await Promise.all([clients.list(), listChanges(production, { limit: 40 }).catch(() => [])])
+  const [clientList, changes, briefings] = await Promise.all([
+    clients.list(),
+    listChanges(production, { limit: 40 }).catch(() => []),
+    // Status van "Maak briefing" per draaidag (AI-taken staan enkel in de echte database).
+    mode === 'supabase' ? loadBriefingStatuses().catch(() => ({})) : Promise.resolve({}),
+  ])
   const { list, notStarted, internal, template } = await loadProduction(production, clientList.map((c) => ({ id: c.id, name: c.name })), day)
   const temp = isSalesOwner(user.email)
   const me = ownerOf(user.email) as TeamMember | null
@@ -41,8 +48,10 @@ export default async function ProductionPage() {
   return (
     <>
       <PageHeader eyebrow={`${list.filter((c) => c.production.active).length} klanten in productie${late ? ` · ${late} stap${late > 1 ? 'pen' : ''} te laat` : ''}`} title={temp ? 'Productie (temp)' : 'Productie'} />
-      <NextSteps people={people} me={me} today={day} temp={false} />
-      <ProductionBoard list={list} notStarted={notStarted} today={day} temp={false} />
+      <BriefingProvider statuses={briefings}>
+        <NextSteps people={people} me={me} today={day} temp={false} />
+        <ProductionBoard list={list} notStarted={notStarted} today={day} temp={false} />
+      </BriefingProvider>
       <InternalBlock items={internal} today={day} me={me} />
       {template && <TemplateCard steps={template.steps} name={template.template.name} />}
       <ChangeLog

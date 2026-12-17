@@ -1,6 +1,6 @@
 /**
  * Minimale Supabase-client in het geheugen voor tests: from(), select, insert, update, upsert, delete,
- * filters eq / neq / in / is / lt / gte / or (enkel "status.in.(…)" en "and(status.eq.x,col.lt.y)") en
+ * filters eq / neq / in / is / like (prefix%) / lt / gte / or (enkel "status.in.(…)" en "and(status.eq.x,col.lt.y)") en
  * order / limit / single / maybeSingle. Genoeg om atomaire updates (update … where … select) te testen.
  */
 type Row = Record<string, unknown>
@@ -84,6 +84,12 @@ export function fakeSupabase(seed: Record<string, Row[]> = {}, opts: FakeOptions
       },
       is(col: string, v: unknown) {
         filters.push((r) => (r[col] ?? null) === v)
+        return api
+      },
+      like(col: string, pattern: string) {
+        // Enkel wat de app gebruikt: een vast begin gevolgd door % (escapes \\ voor % en _).
+        const prefix = pattern.replace(/%$/, '').replace(/\\([%_\\])/g, '$1')
+        filters.push((r) => typeof r[col] === 'string' && (r[col] as string).startsWith(prefix))
         return api
       },
       lt(col: string, v: unknown) {

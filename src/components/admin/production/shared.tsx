@@ -10,6 +10,7 @@ import {
 import { WHO_LABEL, type Step } from '@/lib/admin/production/core'
 import { buttonClass, input, muted, Pill, Spinner } from '../ui'
 import { cn } from '@/utilities/ui'
+import { BriefingButton } from './BriefingButton'
 
 const DAY = 86_400_000
 export function dueInfo(due: string | null, today: string, done = false) {
@@ -171,6 +172,7 @@ export function StepRow({
           {pending && <Spinner />}
         </div>
       )}
+      {!meta && <BriefingButton clientId={clientId} step={s} />}
       {(s.note || s.detail) && !meta && (
         <p className={cn('m-0 ml-6 text-xs whitespace-pre-line', muted)}>{s.note ?? s.detail}</p>
       )}
